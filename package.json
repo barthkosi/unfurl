@@ -1,0 +1,13 @@
+{
+  "name": "unfurl",
+  "version": "1.0.0",
+  "description": "Create, edit, and export Open Graph images",
+  "main": "watch.js",
+  "scripts": {
+    "dev": "node watch.js",
+    "watch": "node watch.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

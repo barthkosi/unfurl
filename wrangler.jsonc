@@ -1,0 +1,10 @@
+{
+  // Static Unfurl app: files in the repo root are served as-is, with index.html at /
+  "name": "unfurl",
+  "compatibility_date": "2026-10-19",
+  "assets": {
+    "directory": "."
+  },
+  // Required for branch preview builds (`npx wrangler preview`); empty is fine
+  "previews": {}
+}

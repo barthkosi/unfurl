@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Components Library</title>
+  <meta name="description" content="Component library and documentation for prototypes sandbox.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Google+Sans+Flex:wght@100..1000&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles/style.css">
+  <script src="list-card.js" defer></script>
+  <script src="search-bar.js" defer></script>
+</head>
+<body>
+
+  <div id="scrollArea">
+    <!-- Header -->
+    <header style="display: flex; flex-direction: column; align-items: center; gap: 16px; margin: 0 auto; max-width: 680px; padding: 64px 20px 48px; text-align: center;">
+      <h1>Components</h1>
+      <p class="body-l" style="color: #45474D; max-width: 480px;">
+        Reusable custom web components and interactive UI patterns used throughout the sandbox.
+      </p>
+    </header>
+
+    <!-- Components Catalog -->
+    <main style="display: flex; flex-direction: column; gap: 48px; margin: 0 auto; max-width: 680px; padding: 20px 20px 240px;">
+      
+      <!-- 1. list-card Component -->
+      <section style="display: flex; flex-direction: column; gap: 16px;">
+        <div style="border-bottom: 1px solid rgba(0, 0, 0, 0.08); display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px;">
+          <h2 class="h4">List Card</h2>
+          <span class="label-m" style="color: #8E8E93;">&lt;list-card&gt;</span>
+          <p class="body-m" style="color: #6E7178;">
+            Custom Web Component for rendering prototype directory listings, supporting single files, multi-file accordions, and loading skeleton states.
+          </p>
+        </div>
+
+        <!-- Live Demos -->
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span class="label-xs" style="color: #8E8E93;">1. single file variant</span>
+            <list-card id="demo-single"></list-card>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span class="label-xs" style="color: #8E8E93;">2. multi-file accordion variant</span>
+            <list-card id="demo-multi"></list-card>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span class="label-xs" style="color: #8E8E93;">3. loading skeleton state</span>
+            <list-card loading></list-card>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. search-bar Component -->
+      <section style="display: flex; flex-direction: column; gap: 16px;">
+        <div style="border-bottom: 1px solid rgba(0, 0, 0, 0.08); display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px;">
+          <h2 class="h4">Search Bar</h2>
+          <span class="label-m" style="color: #8E8E93;">&lt;search-bar&gt;</span>
+          <p class="body-m" style="color: #6E7178;">
+            Fixed-bottom floating search bar with backdrop blur, keyboard shortcut binding (Ctrl+K / ⌘K / /), and reactive search event dispatching.
+          </p>
+        </div>
+
+        <p class="body-m" style="color: #45474D; padding-top: 8px;">
+          The &lt;search-bar&gt; component is fixed at the bottom of the viewport. Try pressing <kbd style="background: rgba(0,0,0,0.06); border-radius: 4px; padding: 2px 6px; font-family: 'Geist', monospace; font-size: 11px;">Ctrl</kbd> + <kbd style="background: rgba(0,0,0,0.06); border-radius: 4px; padding: 2px 6px; font-family: 'Geist', monospace; font-size: 11px;">K</kbd> or <kbd style="background: rgba(0,0,0,0.06); border-radius: 4px; padding: 2px 6px; font-family: 'Geist', monospace; font-size: 11px;">/</kbd> to focus.
+        </p>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Search Bar Component Instance -->
+  <search-bar id="search-bar"></search-bar>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Setup demo data for single-file list-card
+      const singleCard = document.getElementById('demo-single');
+      if (singleCard) {
+        singleCard.data = {
+          folder: 'bezier-animation',
+          displayName: 'Bezier Animation',
+          files: [
+            {
+              fileName: 'index.html',
+              displayName: 'Bezier Animation',
+              path: '../../bezier-animation/index.html'
+            }
+          ]
+        };
+      }
+
+      // Setup demo data for multi-file list-card
+      const multiCard = document.getElementById('demo-multi');
+      if (multiCard) {
+        multiCard.data = {
+          folder: 'layout-jumps-solutions',
+          displayName: 'Layout Jumps Solutions',
+          files: [
+            {
+              fileName: 'index.html',
+              displayName: 'Layout Jumps Solutions',
+              path: '../../layout-jumps-solutions/index.html'
+            },
+            {
+              fileName: '01-min-height-reservation.html',
+              displayName: '01 Min Height Reservation',
+              path: '../../layout-jumps-solutions/01-min-height-reservation.html'
+            },
+            {
+              fileName: '02-aspect-ratio-boxes.html',
+              displayName: '02 Aspect Ratio Boxes',
+              path: '../../layout-jumps-solutions/02-aspect-ratio-boxes.html'
+            }
+          ]
+        };
+      }
+    });
+  </script>
+</body>
+</html>

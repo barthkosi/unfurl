@@ -1,0 +1,2120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f6f6" />
+    <title>Unfurl</title>
+    <meta name="description" content="Create, edit, and export Open Graph images with typography, word wheels, 3D assets, and custom grids." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Unfurl" />
+    <meta property="og:description" content="Create, edit, and export Open Graph images with typography, word wheels, 3D assets, and custom grids." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Unfurl" />
+    <meta name="twitter:description" content="Create, edit, and export Open Graph images with typography, word wheels, 3D assets, and custom grids." />
+    <script>
+      (() => {
+        const mq = window.matchMedia("(prefers-color-scheme: dark)");
+        const applyTheme = (dark) => {
+          document.documentElement.dataset.theme = dark ? "dark" : "light";
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", dark ? "#1d1d1d" : "#f6f6f6");
+        };
+        applyTheme(mq.matches);
+        mq.addEventListener("change", (e) => applyTheme(e.matches));
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="./components/interface/components.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="app-shell" id="og-app">
+      <h1 class="sr-only">Unfurl</h1>
+
+      <!-- Stage + Floating Toolbar -->
+      <main class="stage-area" aria-label="OG canvas stage">
+        <div class="og-viewport" id="og-viewport">
+          <canvas id="og-canvas" width="1200" height="630"></canvas>
+          <svg id="og-overlay" viewBox="0 0 1200 630" tabindex="0" role="application" aria-label="OG artboard interactive overlay">
+            <g id="og-grid-layer"></g>
+            <g id="og-guides-layer"></g>
+            <g id="og-sel-layer"></g>
+          </svg>
+        </div>
+
+        <div class="stage-toolbar-wrap" id="stage-toolbar-wrap">
+          <div class="export-popover" id="export-popover" hidden>
+            <button type="button" class="popover-item" id="exp-png-1x">
+              <span class="popover-item-left" data-icon="download">Download PNG (1×)</span>
+              <span class="popover-meta" id="exp-meta-1x">1200×630</span>
+            </button>
+            <button type="button" class="popover-item" id="exp-png-2x">
+              <span class="popover-item-left" data-icon="download">Download PNG (2×)</span>
+              <span class="popover-meta" id="exp-meta-2x">2400×1260</span>
+            </button>
+            <button type="button" class="popover-item" id="exp-jpg">
+              <span class="popover-item-left" data-icon="download">Download JPG</span>
+              <span class="popover-meta">92%</span>
+            </button>
+            <button type="button" class="popover-item" id="exp-copy">
+              <span class="popover-item-left" data-icon="copy">Copy PNG</span>
+              <span class="popover-meta">Clipboard</span>
+            </button>
+            <button type="button" class="popover-item is-danger" id="exp-clear">
+              <span class="popover-item-left" data-icon="close">Clear Canvas</span>
+            </button>
+          </div>
+
+          <div class="stage-toolbar" role="toolbar" aria-label="Stage actions">
+            <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-grid" aria-label="Toggle grid" title="Toggle column grid"></button>
+
+            <span class="toolbar-divider" aria-hidden="true"></span>
+
+            <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-undo" aria-label="Undo" title="Undo (Ctrl/⌘ Z)"></button>
+            <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-redo" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"></button>
+
+            <span class="toolbar-divider" aria-hidden="true"></span>
+
+            <button type="button" class="if-btn if-btn-plain if-btn-sm" id="tb-shuffle" aria-label="Cycle preset" title="Cycle preset layout"></button>
+
+            <div class="if-btn-double">
+              <button type="button" id="tb-export" title="Download OG PNG">
+                <span id="tb-export-icon"></span>
+                <span id="tb-export-label">Export</span>
+              </button>
+              <button type="button" class="if-btn-double-caret" id="tb-export-caret" aria-label="Export options" aria-expanded="false"></button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Sidebar -->
+      <aside class="sidebar" aria-label="OG editor sidebar">
+        <div class="panel-tabs" id="panel-tabs" role="tablist" aria-label="Editor sections">
+          <button type="button" class="panel-tab" role="tab" data-tab="controls" aria-selected="true">Controls</button>
+          <button type="button" class="panel-tab" role="tab" data-tab="layout" aria-selected="false">Layout</button>
+          <button type="button" class="panel-tab" role="tab" data-tab="layers" aria-selected="false">
+            Layers <span class="panel-tab-count" id="tab-layer-count"></span>
+          </button>
+          <div class="panel-tab-indicator" aria-hidden="true"></div>
+        </div>
+
+        <div class="sidebar-body" id="sidebar-body">
+          <!-- TAB 1: Controls (Add Elements + Typography/Echo/Context Editor + Background + Presets) -->
+          <div class="tab-pane" id="pane-controls" role="tabpanel">
+            <section class="if-section">
+              <div class="if-grid-2">
+                <button type="button" class="if-btn if-btn-secondary if-btn-full" id="add-text">+ Text</button>
+                <button type="button" class="if-btn if-btn-secondary if-btn-full" id="add-wheel">+ Word Wheel</button>
+              </div>
+              <div class="if-grid-3">
+                <button type="button" class="if-btn if-btn-secondary if-btn-full" id="add-3d">+ 3D</button>
+                <button type="button" class="if-btn if-btn-secondary if-btn-full" id="add-shape">+ Shape</button>
+                <button type="button" class="if-btn if-btn-secondary if-btn-full" id="add-image">+ Image</button>
+              </div>
+            </section>
+
+            <!-- Inline Context Editor for Selected Layer (Typography + Duplicate/Echo, etc.) -->
+            <div id="inline-editor-slot" style="width:100%"></div>
+
+            <section class="if-section" id="sec-background">
+              <button type="button" class="if-section-head" aria-expanded="true">
+                <div class="if-section-title-wrap">
+                  <p class="if-section-title">Background</p>
+                </div>
+                <div class="if-section-chevron" data-icon="chevronUp"></div>
+              </button>
+              <div class="if-section-collapse">
+                <div class="if-section-inner">
+                  <div class="if-section-stack" id="bg-controls-slot"></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Preset Layouts -->
+            <section class="if-section" id="sec-presets">
+              <button type="button" class="if-section-head" aria-expanded="true">
+                <div class="if-section-title-wrap">
+                  <p class="if-section-title">Preset Layouts</p>
+                  <span class="if-section-badge">3</span>
+                </div>
+                <div class="if-section-chevron" data-icon="chevronUp"></div>
+              </button>
+              <div class="if-section-collapse">
+                <div class="if-section-inner">
+                  <div class="og-presets-grid" id="presets-grid"></div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- TAB 2: Layout (Transform + Grid & Canvas) -->
+          <div class="tab-pane" id="pane-layout" role="tabpanel" hidden>
+            <section class="if-section" id="sec-empty-transform">
+              <p class="if-empty-note">Select a layer on the canvas to adjust its transform.</p>
+            </section>
+
+            <section class="if-section" id="sec-transform" hidden>
+              <button type="button" class="if-section-head" aria-expanded="true">
+                <div class="if-section-title-wrap">
+                  <p class="if-section-title">Transform</p>
+                  <span class="if-section-badge" id="tf-layer-name"></span>
+                </div>
+                <div class="if-section-chevron" data-icon="chevronUp"></div>
+              </button>
+              <div class="if-section-collapse">
+                <div class="if-section-inner">
+                  <div class="if-section-stack">
+                    <div class="if-grid-1" id="tf-opacity-slot"></div>
+                    <div class="if-grid-2">
+                      <button type="button" class="if-btn if-btn-secondary if-btn-full" id="tf-ch">Center H</button>
+                      <button type="button" class="if-btn if-btn-secondary if-btn-full" id="tf-cv">Center V</button>
+                    </div>
+                    <div class="if-grid-3">
+                      <button type="button" class="if-btn if-btn-secondary if-btn-full" id="tf-reset">Reset</button>
+                      <button type="button" class="if-btn if-btn-secondary if-btn-full" id="tf-clone">Clone</button>
+                      <button type="button" class="if-btn if-btn-danger if-btn-full" id="tf-del">Remove</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="if-section" id="sec-grid">
+              <button type="button" class="if-section-head" aria-expanded="true">
+                <div class="if-section-title-wrap">
+                  <p class="if-section-title">Grid &amp; Canvas</p>
+                </div>
+                <div class="if-section-chevron" data-icon="chevronUp"></div>
+              </button>
+              <div class="if-section-collapse">
+                <div class="if-section-inner">
+                  <div class="if-section-stack" id="grid-controls-slot"></div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- TAB 3: Layers -->
+          <div class="tab-pane" id="pane-layers" role="tabpanel" hidden>
+            <section class="if-section">
+              <ul class="og-layers" id="layers-list"></ul>
+            </section>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <script src="./components/interface/components.js"></script>
+    <script type="module">
+      // ---- Optional Three.js 3D Asset Renderer (lazy-loaded on demand) ----
+      let THREE = null;
+      let GLTFLoader = null;
+      let OBJLoader = null;
+      let renderer3D = null;
+      let scene3D = null;
+      let camera3D = null;
+      const cache3D = new Map();
+      const modelCache3D = new Map();
+      const loadingModels3D = new Set();
+
+      async function ensureThree() {
+        if (THREE) return THREE;
+        THREE = await import("three");
+        const [{ GLTFLoader: GL }, { OBJLoader: OL }] = await Promise.all([
+          import("three/addons/loaders/GLTFLoader.js"),
+          import("three/addons/loaders/OBJLoader.js"),
+        ]);
+        GLTFLoader = GL;
+        OBJLoader = OL;
+        const c = document.createElement("canvas");
+        c.width = 600;
+        c.height = 600;
+        renderer3D = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true, preserveDrawingBuffer: true });
+        renderer3D.setSize(600, 600, false);
+        renderer3D.setPixelRatio(1);
+        renderer3D.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer3D.toneMappingExposure = 1.15;
+        scene3D = new THREE.Scene();
+        camera3D = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+        camera3D.position.set(0, 0, 5.2);
+        return THREE;
+      }
+
+      function normalizeModel(root) {
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const scale = 2.4 / maxDim;
+        const wrapper = new THREE.Group();
+        root.position.sub(center);
+        wrapper.add(root);
+        wrapper.scale.setScalar(scale);
+        return wrapper;
+      }
+
+      async function loadUploadedModel(layer) {
+        if (!layer.src || modelCache3D.has(layer.src) || loadingModels3D.has(layer.src)) return;
+        loadingModels3D.add(layer.src);
+        try {
+          await ensureThree();
+          const ext = (layer.fileName || "").split(".").pop()?.toLowerCase();
+          let root;
+          if (ext === "obj") {
+            const loader = new OBJLoader();
+            const text = await (await fetch(layer.src)).text();
+            root = loader.parse(text);
+          } else {
+            const loader = new GLTFLoader();
+            const buf = await (await fetch(layer.src)).arrayBuffer();
+            const gltf = await new Promise((resolve, reject) => loader.parse(buf, "", resolve, reject));
+            root = gltf.scene || gltf.scenes?.[0];
+          }
+          if (root) {
+            modelCache3D.set(layer.src, normalizeModel(root));
+            cache3D.clear();
+            window.__ogRender?.();
+          }
+        } finally {
+          loadingModels3D.delete(layer.src);
+        }
+      }
+
+      function render3DSnapshot(layer) {
+        if (!layer.src) return null;
+        const sig = JSON.stringify([layer.src, layer.lighting, layer.rx, layer.ry, layer.rz]);
+        if (cache3D.has(sig)) return cache3D.get(sig);
+        if (!THREE || !modelCache3D.has(layer.src)) {
+          loadUploadedModel(layer);
+          return null;
+        }
+
+        // Clear previous lights & model root
+        while (scene3D.children.length) {
+          scene3D.remove(scene3D.children[0]);
+        }
+
+        // Lighting
+        const lightGroup = new THREE.Group();
+        if (layer.lighting === "neon") {
+          lightGroup.add(new THREE.AmbientLight(0x4040ff, 0.7));
+          const l1 = new THREE.DirectionalLight(0xff2fb4, 3.2); l1.position.set(-4, 3, 4);
+          const l2 = new THREE.DirectionalLight(0x22e3ff, 3.2); l2.position.set(4, -2, 3);
+          const l3 = new THREE.DirectionalLight(0xffffff, 1.4); l3.position.set(0, 5, 5);
+          lightGroup.add(l1, l2, l3);
+        } else if (layer.lighting === "warm") {
+          lightGroup.add(new THREE.HemisphereLight(0xffe7c7, 0x3b2638, 1.1));
+          const l1 = new THREE.DirectionalLight(0xffa45b, 3.0); l1.position.set(4, 4, 5);
+          const l2 = new THREE.DirectionalLight(0x9bb5ff, 1.0); l2.position.set(-4, -2, 3);
+          lightGroup.add(l1, l2);
+        } else if (layer.lighting === "dramatic") {
+          lightGroup.add(new THREE.AmbientLight(0xffffff, 0.2));
+          const l1 = new THREE.DirectionalLight(0xffffff, 3.8); l1.position.set(-3, 5, 4);
+          const l2 = new THREE.DirectionalLight(0x6daafb, 1.4); l2.position.set(4, -4, -2);
+          lightGroup.add(l1, l2);
+        } else {
+          lightGroup.add(new THREE.HemisphereLight(0xffffff, 0x9999aa, 1.1));
+          const l1 = new THREE.DirectionalLight(0xffffff, 2.4); l1.position.set(-3, 5, 6);
+          const l2 = new THREE.DirectionalLight(0xdbeafe, 1.2); l2.position.set(5, -2, 4);
+          const l3 = new THREE.DirectionalLight(0xffffff, 1.0); l3.position.set(0, 4, -4);
+          lightGroup.add(l1, l2, l3);
+        }
+        scene3D.add(lightGroup);
+
+        const model = modelCache3D.get(layer.src);
+        model.rotation.set(
+          (layer.rx || 0) * Math.PI / 180,
+          (layer.ry || 0) * Math.PI / 180,
+          (layer.rz || 0) * Math.PI / 180
+        );
+        scene3D.add(model);
+        renderer3D.render(scene3D, camera3D);
+
+        const snap = document.createElement("canvas");
+        snap.width = 600;
+        snap.height = 600;
+        snap.getContext("2d").drawImage(renderer3D.domElement, 0, 0);
+        if (cache3D.size > 40) cache3D.clear();
+        cache3D.set(sig, snap);
+        return snap;
+      }
+
+      window.__render3DSnapshot = render3DSnapshot;
+      window.__ensureThree = ensureThree;
+    </script>
+
+    <script>
+      (() => {
+        const SVG_NS = "http://www.w3.org/2000/svg";
+        const $ = (sel, root = document) => root.querySelector(sel);
+        const h = (tag, attrs = {}, ...kids) => {
+          const n = document.createElement(tag);
+          for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+          kids.forEach((k) => n.append(k));
+          return n;
+        };
+        const svgEl = (tag, attrs = {}) => {
+          const n = document.createElementNS(SVG_NS, tag);
+          for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+          return n;
+        };
+
+        // Populate static icons
+        $("#tb-grid").innerHTML = IF.ICONS.grid;
+        $("#tb-undo").innerHTML = IF.ICONS.undo;
+        $("#tb-redo").innerHTML = IF.ICONS.redo;
+        $("#tb-shuffle").innerHTML = IF.ICONS.shuffle;
+        $("#tb-export-icon").innerHTML = IF.ICONS.download;
+        $("#tb-export-caret").innerHTML = IF.ICONS.chevronDown;
+        document.querySelectorAll("[data-icon]").forEach((el) => {
+          const icon = IF.ICONS[el.dataset.icon];
+          if (icon) el.insertAdjacentHTML("afterbegin", icon);
+        });
+        document.querySelectorAll(".if-section").forEach((s) => {
+          if (s.querySelector(":scope > .if-section-head")) IF.initSection(s, true);
+        });
+
+        // Tabs
+        const tabsCtl = IF.initTabs(
+          $("#panel-tabs"),
+          {
+            controls: $("#pane-controls"),
+            layout: $("#pane-layout"),
+            layers: $("#pane-layers"),
+          },
+          "controls"
+        );
+
+        // Export popover
+        const toolbarWrap = $("#stage-toolbar-wrap");
+        const exportPopover = $("#export-popover");
+        const exportCaret = $("#tb-export-caret");
+        let exportOpen = false;
+        function setExportOpen(next) {
+          exportOpen = next;
+          exportPopover.hidden = !next;
+          exportCaret.setAttribute("aria-expanded", String(next));
+        }
+        exportCaret.addEventListener("click", () => setExportOpen(!exportOpen));
+        document.addEventListener("pointerdown", (e) => {
+          if (exportOpen && !toolbarWrap.contains(e.target)) setExportOpen(false);
+        });
+        document.addEventListener("keydown", (e) => {
+          if (exportOpen && e.key === "Escape") setExportOpen(false);
+        });
+
+        // ---- Constants & Options --------------------------------------------
+        const FONT_OPTIONS = [
+          { value: "Manrope", label: "Manrope" },
+          { value: "Instrument Sans", label: "Instrument Sans" },
+          { value: "Space Grotesk", label: "Space Grotesk" },
+          { value: "Playfair Display", label: "Playfair Display" },
+          { value: "Geist Mono", label: "Geist Mono" },
+          { value: "system-ui", label: "System UI" },
+          { value: "ui-serif", label: "System Serif" },
+          { value: "ui-monospace", label: "System Mono" },
+          { value: "ui-rounded", label: "System Rounded" },
+          { value: "Helvetica Neue", label: "Helvetica Neue" },
+          { value: "Arial", label: "Arial" },
+          { value: "Avenir Next", label: "Avenir Next" },
+          { value: "Futura", label: "Futura" },
+          { value: "Gill Sans", label: "Gill Sans" },
+          { value: "Optima", label: "Optima" },
+          { value: "Verdana", label: "Verdana" },
+          { value: "Trebuchet MS", label: "Trebuchet MS" },
+          { value: "Georgia", label: "Georgia" },
+          { value: "Baskerville", label: "Baskerville" },
+          { value: "Palatino", label: "Palatino" },
+          { value: "Didot", label: "Didot" },
+          { value: "Times New Roman", label: "Times New Roman" },
+          { value: "American Typewriter", label: "American Typewriter" },
+          { value: "Menlo", label: "Menlo" },
+          { value: "Courier New", label: "Courier New" },
+        ];
+        const GENERIC_FONTS = new Set(["system-ui", "ui-sans-serif", "ui-serif", "ui-monospace", "ui-rounded", "sans-serif", "serif", "monospace"]);
+        function fontFamilyCss(font) {
+          const f = font || "Manrope";
+          return GENERIC_FONTS.has(f) ? f : `"${f}", sans-serif`;
+        }
+        const WEIGHT_OPTIONS = [
+          { value: "400", label: "Regular" },
+          { value: "500", label: "Medium" },
+          { value: "600", label: "SemiBold" },
+          { value: "700", label: "Bold" },
+          { value: "800", label: "ExtraBold" },
+        ];
+        const CANVAS_PRESETS = [
+          { value: "1200x630", label: "OG (1200×630)", w: 1200, h: 630 },
+          { value: "1600x900", label: "Wide (1600×900)", w: 1600, h: 900 },
+          { value: "1200x1200", label: "Square (1200×1200)", w: 1200, h: 1200 },
+        ];
+
+        const imageCache = new Map();
+        const grainCanvas = (() => {
+          const c = document.createElement("canvas");
+          c.width = 160; c.height = 160;
+          const g = c.getContext("2d");
+          const img = g.createImageData(160, 160);
+          for (let i = 0; i < img.data.length; i += 4) {
+            const v = Math.random() * 255;
+            img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+            img.data[i + 3] = 28;
+          }
+          g.putImageData(img, 0, 0);
+          return c;
+        })();
+
+        // ---- Preset Layouts (including the 3 reference effects!) ------------
+        const PRESETS = [
+          {
+            id: "horizontal-echo",
+            name: "Horizontal Echo",
+            build: () => ({
+              bg: { type: "solid", color1: "#ffffff", color2: "#f5f5f5", angle: 135, pattern: "none", patternOpacity: 0.1, grain: 0, image: null },
+              layers: [
+                {
+                  id: 1, type: "text", name: "a / letter / on love", hidden: false,
+                  x: 80, y: 120, scale: 1, rotation: 0, opacity: 1,
+                  text: "a\nletter\non love",
+                  font: "Instrument Sans", weight: 700, size: 146, lineHeight: 0.98, letterSpacing: -5,
+                  align: "left", color: "#f9c5be",
+                  echo: true, echoStyle: "outline", echoCount: 68, echoStepX: 11, echoStepY: 0,
+                  echoStrokeWidth: 1.5, echoStrokeColor: "#f9c5be", echoFillColor: "#ffffff", echoFade: 0,
+                },
+              ],
+            }),
+          },
+          {
+            id: "vertical-stack",
+            name: "Vertical Stack",
+            build: () => ({
+              bg: { type: "solid", color1: "#ffffff", color2: "#ededed", angle: 135, pattern: "none", patternOpacity: 0.08, grain: 0, image: null },
+              layers: [
+                {
+                  id: 1, type: "text", name: "replacement", hidden: false,
+                  x: 600, y: 495, scale: 1, rotation: 0, opacity: 1,
+                  text: "replacement",
+                  font: "Instrument Sans", weight: 700, size: 158, lineHeight: 1, letterSpacing: -7,
+                  align: "center", color: "#0b0b0b",
+                  echo: true, echoStyle: "outline", echoCount: 22, echoStepX: 0, echoStepY: -18,
+                  echoStrokeWidth: 1.4, echoStrokeColor: "#141414", echoFillColor: "#ffffff", echoFade: 0,
+                },
+              ],
+            }),
+          },
+          {
+            id: "word-wheel",
+            name: "Word Wheel",
+            build: () => ({
+              bg: { type: "solid", color1: "#0c46ff", color2: "#062bb0", angle: 135, pattern: "none", patternOpacity: 0.08, grain: 0, image: null },
+              layers: [
+                {
+                  id: 1, type: "wheel", name: "Word Wheel", hidden: false,
+                  x: 600, y: 315, scale: 1, rotation: 0, opacity: 1,
+                  prefix: "i probably need to",
+                  words: "analyze\nstudy\npaint\nbuild\ndesign\ndocument\nwrite\ndraw\nrun\ncreate",
+                  activeIndex: 5,
+                  suffix: "more.",
+                  font: "Manrope", weight: 600, size: 62, letterSpacing: -2.2,
+                  color: "#ffffff", rowGap: 66, wordGap: 26, curve: 46, fade: 0.7,
+                },
+              ],
+            }),
+          },
+        ];
+
+        // ---- State ----------------------------------------------------------
+        let state = {
+          width: 1200,
+          height: 630,
+          presetId: "horizontal-echo",
+          grid: {
+            show: false,
+            cols: 12,
+            colMargin: 0,
+            colGutter: 20,
+            rows: 4,
+            rowMargin: 0,
+            rowGutter: 20,
+            snapGrid: true,
+            snapCenter: true,
+          },
+          bg: { type: "solid", color1: "#ffffff", color2: "#ededed", angle: 135, pattern: "none", patternOpacity: 0.1, grain: 0, image: null },
+          layers: [],
+        };
+        let selectedId = null;
+        let nextId = 10;
+        let history = [];
+        let future = [];
+        const boxes = new Map(); // id -> { x, y, w, h, cx, cy }
+
+        const canvas = $("#og-canvas");
+        const ctx = canvas.getContext("2d");
+        const overlay = $("#og-overlay");
+        const viewport = $("#og-viewport");
+        const gridG = $("#og-grid-layer");
+        const guidesG = $("#og-guides-layer");
+        const selG = $("#og-sel-layer");
+
+        const itemById = (id) => state.layers.find((l) => l.id === id);
+
+        function snapshot() {
+          return JSON.stringify(state);
+        }
+        function commit() {
+          history.push(snapshot());
+          if (history.length > 80) history.shift();
+          future = [];
+          syncToolbar();
+        }
+        function restore(json) {
+          state = JSON.parse(json);
+          if (!itemById(selectedId)) selectedId = null;
+          applyCanvasSize();
+          syncAllControls();
+          renderAll();
+        }
+        function undo() {
+          if (history.length < 2) return;
+          future.push(history.pop());
+          restore(history[history.length - 1]);
+        }
+        function redo() {
+          if (!future.length) return;
+          const s = future.pop();
+          history.push(s);
+          restore(s);
+        }
+
+        function applyPreset(id, record = true) {
+          const p = PRESETS.find((x) => x.id === id) || PRESETS[0];
+          const built = p.build();
+          state.presetId = p.id;
+          state.bg = { ...built.bg };
+          state.layers = built.layers.map((l, i) => ({ ...l, id: i + 1 }));
+          nextId = state.layers.length + 1;
+          selectedId = state.layers[0]?.id ?? null;
+          if (record) commit();
+          syncAllControls();
+          renderAll();
+        }
+
+        function applyCanvasSize() {
+          canvas.width = state.width;
+          canvas.height = state.height;
+          viewport.style.aspectRatio = `${state.width} / ${state.height}`;
+          overlay.setAttribute("viewBox", `0 0 ${state.width} ${state.height}`);
+          $("#exp-meta-1x").textContent = `${state.width}×${state.height}`;
+          $("#exp-meta-2x").textContent = `${state.width * 2}×${state.height * 2}`;
+        }
+
+        // ---- Canvas 2D Drawing Engine ---------------------------------------
+        function drawBackground(targetCtx, W, H) {
+          const bg = state.bg;
+          targetCtx.save();
+          if (bg.type === "linear") {
+            const rad = ((bg.angle || 135) * Math.PI) / 180;
+            const dx = Math.cos(rad) * W * 0.6, dy = Math.sin(rad) * H * 0.6;
+            const grad = targetCtx.createLinearGradient(W / 2 - dx, H / 2 - dy, W / 2 + dx, H / 2 + dy);
+            grad.addColorStop(0, bg.color1);
+            grad.addColorStop(1, bg.color2);
+            targetCtx.fillStyle = grad;
+            targetCtx.fillRect(0, 0, W, H);
+          } else if (bg.type === "radial") {
+            const grad = targetCtx.createRadialGradient(W * 0.72, H * 0.42, 20, W * 0.55, H * 0.5, Math.max(W, H) * 0.85);
+            grad.addColorStop(0, bg.color1);
+            grad.addColorStop(1, bg.color2);
+            targetCtx.fillStyle = grad;
+            targetCtx.fillRect(0, 0, W, H);
+          } else {
+            targetCtx.fillStyle = bg.color1;
+            targetCtx.fillRect(0, 0, W, H);
+          }
+
+          if (bg.image && imageCache.has(bg.image)) {
+            const img = imageCache.get(bg.image);
+            const scale = Math.max(W / img.width, H / img.height);
+            const dw = img.width * scale, dh = img.height * scale;
+            targetCtx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+          }
+
+          // Optional pattern overlay
+          if (bg.pattern && bg.pattern !== "none" && bg.patternOpacity > 0) {
+            targetCtx.save();
+            targetCtx.globalAlpha = bg.patternOpacity;
+            const darkBg = isDarkColor(bg.color1);
+            const ink = darkBg ? "#ffffff" : "#141414";
+            if (bg.pattern === "dots") {
+              targetCtx.fillStyle = ink;
+              for (let y = 20; y < H; y += 28) {
+                for (let x = 20; x < W; x += 28) {
+                  targetCtx.beginPath();
+                  targetCtx.arc(x, y, 1.8, 0, Math.PI * 2);
+                  targetCtx.fill();
+                }
+              }
+            } else if (bg.pattern === "grid") {
+              targetCtx.strokeStyle = ink;
+              targetCtx.lineWidth = 1;
+              for (let x = 0; x <= W; x += 60) {
+                targetCtx.beginPath(); targetCtx.moveTo(x, 0); targetCtx.lineTo(x, H); targetCtx.stroke();
+              }
+              for (let y = 0; y <= H; y += 60) {
+                targetCtx.beginPath(); targetCtx.moveTo(0, y); targetCtx.lineTo(W, y); targetCtx.stroke();
+              }
+            }
+            targetCtx.restore();
+          }
+
+          if (bg.grainScope !== "image") drawGrain(targetCtx, W, H);
+          targetCtx.restore();
+        }
+
+        function drawGrain(targetCtx, W, H) {
+          const amount = state.bg.grain;
+          if (!(amount > 0)) return;
+          targetCtx.save();
+          targetCtx.globalAlpha = amount;
+          targetCtx.fillStyle = targetCtx.createPattern(grainCanvas, "repeat");
+          targetCtx.fillRect(0, 0, W, H);
+          targetCtx.restore();
+        }
+
+        function isDarkColor(hex) {
+          const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "#ffffff");
+          if (!m) return false;
+          const lum = 0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16);
+          return lum < 128;
+        }
+
+        function drawTextWithSpacing(targetCtx, str, x, y, spacing, mode) {
+          if (!spacing) {
+            if (mode === "stroke") targetCtx.strokeText(str, x, y);
+            else targetCtx.fillText(str, x, y);
+            return;
+          }
+          const chars = [...str];
+          const widths = chars.map((c) => targetCtx.measureText(c).width);
+          const total = widths.reduce((a, b) => a + b, 0) + spacing * Math.max(0, chars.length - 1);
+          let curX = x;
+          if (targetCtx.textAlign === "center") curX = x - total / 2;
+          else if (targetCtx.textAlign === "right") curX = x - total;
+          const prevAlign = targetCtx.textAlign;
+          targetCtx.textAlign = "left";
+          for (let i = 0; i < chars.length; i++) {
+            if (mode === "stroke") targetCtx.strokeText(chars[i], curX, y);
+            else targetCtx.fillText(chars[i], curX, y);
+            curX += widths[i] + spacing;
+          }
+          targetCtx.textAlign = prevAlign;
+        }
+
+        function measureTextWithSpacing(targetCtx, str, spacing) {
+          if (!spacing) return targetCtx.measureText(str).width;
+          const chars = [...str];
+          return chars.reduce((a, c) => a + targetCtx.measureText(c).width, 0) + spacing * Math.max(0, chars.length - 1);
+        }
+
+        function drawLayer(targetCtx, l, recordBox) {
+          if (l.hidden) return;
+          targetCtx.save();
+          targetCtx.globalAlpha = l.opacity ?? 1;
+
+          if (l.type === "text") {
+            const lines = (l.text || "").split("\n");
+            const fontStr = `${l.weight || 700} ${l.size || 80}px ${fontFamilyCss(l.font)}`;
+            targetCtx.font = fontStr;
+            targetCtx.textAlign = l.align || "left";
+            targetCtx.textBaseline = "middle";
+            const lh = (l.size || 80) * (l.lineHeight || 1.05);
+            const maxW = Math.max(40, ...lines.map((line) => measureTextWithSpacing(targetCtx, line, l.letterSpacing || 0)));
+            const totalH = Math.max(l.size || 80, lines.length * lh);
+
+            const cx = l.align === "center" ? l.x : l.align === "right" ? l.x - maxW / 2 : l.x + maxW / 2;
+            const cy = l.y + (lines.length - 1) * lh / 2;
+
+            targetCtx.translate(cx, cy);
+            targetCtx.rotate(((l.rotation || 0) * Math.PI) / 180);
+            targetCtx.scale(l.scale || 1, l.scale || 1);
+            targetCtx.translate(-cx, -cy);
+
+            // Echo / Duplicate Trail Effect (back-to-front so each copy occludes behind)
+            const count = l.echo ? Math.max(0, Math.round(l.echoCount || 0)) : 0;
+            const sx = l.echoStepX || 0;
+            const sy = l.echoStepY || 0;
+            const style = l.echoStyle || "outline";
+            const baseAlpha = l.opacity ?? 1;
+
+            if (count > 0) {
+              targetCtx.lineJoin = "round";
+              targetCtx.miterLimit = 2;
+              for (let i = count; i >= 1; i--) {
+                const t = i / count;
+                const fadeAlpha = l.echoFade > 0 ? Math.max(0.02, 1 - t * l.echoFade) : 1;
+                targetCtx.globalAlpha = baseAlpha * fadeAlpha;
+                const ox = i * sx;
+                const oy = i * sy;
+                for (let li = 0; li < lines.length; li++) {
+                  const ly = l.y + li * lh;
+                  if (style === "outline") {
+                    targetCtx.fillStyle = l.echoFillColor || state.bg.color1;
+                    drawTextWithSpacing(targetCtx, lines[li], l.x + ox, ly + oy, l.letterSpacing || 0, "fill");
+                    targetCtx.strokeStyle = l.echoStrokeColor || l.color;
+                    targetCtx.lineWidth = l.echoStrokeWidth || 1.5;
+                    drawTextWithSpacing(targetCtx, lines[li], l.x + ox, ly + oy, l.letterSpacing || 0, "stroke");
+                  } else {
+                    targetCtx.fillStyle = l.echoStrokeColor || l.color;
+                    drawTextWithSpacing(targetCtx, lines[li], l.x + ox, ly + oy, l.letterSpacing || 0, "fill");
+                  }
+                }
+              }
+            }
+
+            // Front solid text
+            targetCtx.globalAlpha = baseAlpha;
+            targetCtx.fillStyle = l.color || "#141414";
+            for (let li = 0; li < lines.length; li++) {
+              drawTextWithSpacing(targetCtx, lines[li], l.x, l.y + li * lh, l.letterSpacing || 0, "fill");
+            }
+
+            if (recordBox) {
+              const bw = maxW * (l.scale || 1);
+              const bh = totalH * (l.scale || 1);
+              boxes.set(l.id, { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh, cx, cy });
+            }
+          } else if (l.type === "wheel") {
+            const words = (l.words || "document").split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
+            const activeIdx = Math.max(0, Math.min(words.length - 1, Math.round(l.activeIndex || 0)));
+            const activeWord = words[activeIdx] || "";
+            const fontStr = `${l.weight || 600} ${l.size || 62}px ${fontFamilyCss(l.font)}`;
+            targetCtx.font = fontStr;
+            targetCtx.textBaseline = "middle";
+            const ls = l.letterSpacing || 0;
+            const gap = l.wordGap ?? 26;
+            const rowGap = l.rowGap ?? 66;
+            const curve = l.curve ?? 46;
+            const fade = l.fade ?? 0.7;
+
+            const preW = l.prefix ? measureTextWithSpacing(targetCtx, l.prefix, ls) : 0;
+            const actW = measureTextWithSpacing(targetCtx, activeWord, ls);
+            const sufW = l.suffix ? measureTextWithSpacing(targetCtx, l.suffix, ls) : 0;
+            const totalW = preW + (preW ? gap : 0) + actW + (sufW ? gap : 0) + sufW;
+            const startX = l.x - totalW / 2;
+            const wheelX = startX + preW + (preW ? gap : 0);
+
+            targetCtx.translate(l.x, l.y);
+            targetCtx.rotate(((l.rotation || 0) * Math.PI) / 180);
+            targetCtx.scale(l.scale || 1, l.scale || 1);
+            targetCtx.translate(-l.x, -l.y);
+
+            targetCtx.fillStyle = l.color || "#ffffff";
+            targetCtx.textAlign = "left";
+            const baseAlpha = l.opacity ?? 1;
+
+            if (l.prefix) {
+              targetCtx.globalAlpha = baseAlpha;
+              drawTextWithSpacing(targetCtx, l.prefix, startX, l.y, ls, "fill");
+            }
+            if (l.suffix) {
+              targetCtx.globalAlpha = baseAlpha;
+              drawTextWithSpacing(targetCtx, l.suffix, wheelX + actW + gap, l.y, ls, "fill");
+            }
+
+            words.forEach((word, idx) => {
+              const dist = idx - activeIdx;
+              const absD = Math.abs(dist);
+              const wy = l.y + dist * rowGap;
+              // Parabolic horizontal curve mimicking a rotating drum / wheel
+              const curveX = (dist * dist) * (curve / 16);
+              const alpha = absD === 0 ? 1 : Math.max(0.12, 1 - Math.min(1, absD / 5) * fade);
+              targetCtx.globalAlpha = baseAlpha * alpha;
+              drawTextWithSpacing(targetCtx, word, wheelX + curveX, wy, ls, "fill");
+            });
+
+            if (recordBox) {
+              const bw = Math.max(200, totalW) * (l.scale || 1);
+              const bh = Math.max(120, Math.min(state.height - 40, words.length * rowGap * 0.7)) * (l.scale || 1);
+              boxes.set(l.id, { x: l.x - bw / 2, y: l.y - bh / 2, w: bw, h: bh, cx: l.x, cy: l.y });
+            }
+          } else if (l.type === "shape") {
+            const w = (l.w || 240) * (l.scale || 1);
+            const hgt = (l.h || 120) * (l.scale || 1);
+            targetCtx.translate(l.x, l.y);
+            targetCtx.rotate(((l.rotation || 0) * Math.PI) / 180);
+            targetCtx.beginPath();
+            if (l.shape === "circle") {
+              targetCtx.ellipse(0, 0, w / 2, hgt / 2, 0, 0, Math.PI * 2);
+            } else if (l.shape === "line") {
+              targetCtx.moveTo(-w / 2, 0);
+              targetCtx.lineTo(w / 2, 0);
+            } else {
+              const r = l.shape === "pill" ? Math.min(w, hgt) / 2 : Math.min(l.radius || 0, Math.min(w, hgt) / 2);
+              targetCtx.roundRect(-w / 2, -hgt / 2, w, hgt, r);
+            }
+            if (l.shape !== "line" && l.fill && l.fill !== "none") {
+              targetCtx.fillStyle = l.fill;
+              targetCtx.fill();
+            }
+            if (l.strokeWidth > 0 || l.shape === "line") {
+              targetCtx.strokeStyle = l.stroke || l.fill || "#141414";
+              targetCtx.lineWidth = Math.max(1, l.strokeWidth || 2);
+              targetCtx.stroke();
+            }
+            if (recordBox) {
+              boxes.set(l.id, { x: l.x - w / 2, y: l.y - Math.max(24, hgt) / 2, w, h: Math.max(24, hgt), cx: l.x, cy: l.y });
+            }
+          } else if (l.type === "object3d") {
+            const size = 440 * (l.scale || 1);
+            const snap = window.__render3DSnapshot?.(l);
+            targetCtx.translate(l.x, l.y);
+            targetCtx.rotate(((l.rotation || 0) * Math.PI) / 180);
+            if (snap) {
+              targetCtx.drawImage(snap, -size / 2, -size / 2, size, size);
+            } else {
+              targetCtx.strokeStyle = "rgba(6, 139, 238, 0.35)";
+              targetCtx.lineWidth = 2;
+              targetCtx.strokeRect(-size / 4, -size / 4, size / 2, size / 2);
+            }
+            if (recordBox) {
+              boxes.set(l.id, { x: l.x - size * 0.38, y: l.y - size * 0.38, w: size * 0.76, h: size * 0.76, cx: l.x, cy: l.y });
+            }
+          } else if (l.type === "image" && l.src && imageCache.has(l.src)) {
+            const img = imageCache.get(l.src);
+            const w = (l.w || 320) * (l.scale || 1);
+            const hgt = (l.h || 320) * (l.scale || 1);
+            targetCtx.translate(l.x, l.y);
+            targetCtx.rotate(((l.rotation || 0) * Math.PI) / 180);
+            if (l.shadow > 0) {
+              targetCtx.shadowColor = "rgba(0,0,0,0.22)";
+              targetCtx.shadowBlur = l.shadow * 2;
+              targetCtx.shadowOffsetY = l.shadow * 0.6;
+            }
+            if (l.radius > 0) {
+              targetCtx.beginPath();
+              targetCtx.roundRect(-w / 2, -hgt / 2, w, hgt, Math.min(l.radius, Math.min(w, hgt) / 2));
+              targetCtx.clip();
+            }
+            targetCtx.drawImage(img, -w / 2, -hgt / 2, w, hgt);
+            if (recordBox) {
+              boxes.set(l.id, { x: l.x - w / 2, y: l.y - hgt / 2, w, h: hgt, cx: l.x, cy: l.y });
+            }
+          }
+          targetCtx.restore();
+        }
+
+        function renderCanvas(targetCtx = ctx, W = state.width, H = state.height, recordBoxes = true) {
+          if (recordBoxes) boxes.clear();
+          targetCtx.clearRect(0, 0, W, H);
+          drawBackground(targetCtx, W, H);
+          state.layers.forEach((l) => drawLayer(targetCtx, l, recordBoxes));
+          if (state.bg.grainScope === "image") drawGrain(targetCtx, W, H);
+        }
+
+        // ---- Grid & Selection Overlay ---------------------------------------
+        function getGridLines() {
+          const { cols, rows, colMargin, colGutter, rowMargin, rowGutter } = state.grid;
+          const W = state.width, H = state.height;
+          const innerW = Math.max(1, W - colMargin * 2);
+          const innerH = Math.max(1, H - rowMargin * 2);
+          const colW = (innerW - colGutter * (cols - 1)) / cols;
+          const rowH = (innerH - rowGutter * (rows - 1)) / rows;
+          const xs = [colMargin, W - colMargin, W / 2];
+          const ys = [rowMargin, H - rowMargin, H / 2];
+          for (let i = 0; i < cols; i++) {
+            const x = colMargin + i * (colW + colGutter);
+            xs.push(x, x + colW);
+          }
+          for (let j = 0; j < rows; j++) {
+            const y = rowMargin + j * (rowH + rowGutter);
+            ys.push(y, y + rowH);
+          }
+          return { xs, ys, colW, rowH };
+        }
+
+        function renderGridOverlay() {
+          gridG.replaceChildren();
+          if (!state.grid.show) return;
+          const { cols, rows, colMargin, colGutter, rowMargin, rowGutter } = state.grid;
+          const W = state.width, H = state.height;
+          const { colW, rowH } = getGridLines();
+
+          for (let i = 0; i < cols; i++) {
+            const x = colMargin + i * (colW + colGutter);
+            gridG.appendChild(svgEl("rect", { x, y: 0, width: Math.max(1, colW), height: H, class: "og-grid-col" }));
+          }
+          for (let j = 0; j < rows; j++) {
+            const y = rowMargin + j * (rowH + rowGutter);
+            gridG.appendChild(svgEl("rect", { x: 0, y, width: W, height: Math.max(1, rowH), class: "og-grid-row" }));
+          }
+          gridG.appendChild(svgEl("path", { d: `M${W / 2} 0V${H}M0 ${H / 2}H${W}`, class: "og-grid-center" }));
+        }
+
+        function renderSelectionOverlay() {
+          selG.replaceChildren();
+          const l = itemById(selectedId);
+          if (!l || l.hidden) return;
+          const b = boxes.get(l.id);
+          if (!b) return;
+          const px = 1 / (overlay.getScreenCTM()?.a || 1);
+          const g = svgEl("g", { transform: `translate(${b.cx} ${b.cy}) rotate(${l.rotation || 0})` });
+          const x0 = -b.w / 2, y0 = -b.h / 2;
+          g.appendChild(svgEl("rect", { x: x0, y: y0, width: b.w, height: b.h, class: "og-sel-box" }));
+          const hs = 10 * px, stem = 22 * px;
+          g.appendChild(svgEl("path", { d: `M0 ${y0}V${y0 - stem}`, class: "og-rot-stem" }));
+          g.appendChild(svgEl("circle", { cx: 0, cy: y0 - stem, r: 6 * px, class: "og-rot-handle", "aria-label": "Rotate" }));
+
+          const handles = [
+            { id: "nw", x: x0, y: y0, cursor: "nwse-resize" },
+            { id: "n",  x: 0,  y: y0, cursor: "ns-resize" },
+            { id: "ne", x: -x0, y: y0, cursor: "nesw-resize" },
+            { id: "e",  x: -x0, y: 0, cursor: "ew-resize" },
+            { id: "se", x: -x0, y: -y0, cursor: "nwse-resize" },
+            { id: "s",  x: 0,  y: -y0, cursor: "ns-resize" },
+            { id: "sw", x: x0, y: -y0, cursor: "nesw-resize" },
+            { id: "w",  x: x0, y: 0, cursor: "ew-resize" },
+          ];
+          handles.forEach((hd) => {
+            g.appendChild(svgEl("rect", {
+              x: hd.x - hs / 2,
+              y: hd.y - hs / 2,
+              width: hs,
+              height: hs,
+              class: "og-handle",
+              "data-handle": hd.id,
+              style: `cursor:${hd.cursor}`,
+              "aria-label": `Resize ${hd.id}`,
+            }));
+          });
+          // Remove button outside the top-right corner (counter-rotated so it stays upright)
+          const dr = 13 * px;
+          const del = svgEl("g", {
+            transform: `translate(${-x0 + dr * 1.1} ${y0 - dr * 1.1}) rotate(${-(l.rotation || 0)})`,
+            class: "og-del-btn", role: "button", "aria-label": "Remove layer",
+          });
+          del.appendChild(svgEl("circle", { r: dr, class: "og-del-bg" }));
+          del.appendChild(svgEl("path", {
+            d: `M${-dr * 0.34} ${-dr * 0.34}L${dr * 0.34} ${dr * 0.34}M${dr * 0.34} ${-dr * 0.34}L${-dr * 0.34} ${dr * 0.34}`,
+            class: "og-del-x",
+          }));
+          g.appendChild(del);
+          selG.appendChild(g);
+        }
+
+        function renderGuides(lines = []) {
+          guidesG.replaceChildren();
+          lines.forEach(([axis, v]) => {
+            guidesG.appendChild(svgEl("path", {
+              d: axis === "x" ? `M${v} 0V${state.height}` : `M0 ${v}H${state.width}`,
+              class: "og-guide",
+            }));
+          });
+        }
+
+        // ---- Pointer Interaction on Canvas ----------------------------------
+        const toCanvasPt = (e) => {
+          const p = overlay.createSVGPoint();
+          p.x = e.clientX; p.y = e.clientY;
+          return p.matrixTransform(overlay.getScreenCTM().inverse());
+        };
+
+        function hitTest(pt) {
+          for (let i = state.layers.length - 1; i >= 0; i--) {
+            const l = state.layers[i];
+            if (l.hidden) continue;
+            const b = boxes.get(l.id);
+            if (!b) continue;
+            if (pt.x >= b.x - 10 && pt.x <= b.x + b.w + 10 && pt.y >= b.y - 10 && pt.y <= b.y + b.h + 10) {
+              return l;
+            }
+          }
+          return null;
+        }
+
+        let drag = null;
+        let lastTap = { id: null, t: 0 };
+
+        overlay.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0) return;
+          overlay.focus({ preventScroll: true });
+          const pt = toCanvasPt(e);
+          if (e.target.closest(".og-del-btn")) {
+            // Remove fires on release, only if the pointer is still over the button
+            drag = { mode: "delete", id: selectedId, moved: false };
+          } else if (e.target.classList.contains("og-rot-handle")) {
+            const l = itemById(selectedId);
+            const b = boxes.get(l.id);
+            drag = { mode: "rotate", l, cx: b.cx, cy: b.cy, startR: l.rotation || 0, startA: Math.atan2(pt.y - b.cy, pt.x - b.cx), moved: false };
+          } else if (e.target.classList.contains("og-handle")) {
+            const l = itemById(selectedId);
+            const b = boxes.get(l.id);
+            const handleId = e.target.dataset.handle || "se";
+            const rad = -((l.rotation || 0) * Math.PI) / 180;
+            const dx = pt.x - b.cx, dy = pt.y - b.cy;
+            const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
+            const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
+            const startDist =
+              handleId === "e" || handleId === "w" ? Math.max(8, Math.abs(lx))
+              : handleId === "n" || handleId === "s" ? Math.max(8, Math.abs(ly))
+              : Math.max(8, Math.hypot(lx, ly));
+            drag = { mode: "scale", l, handleId, rad, startS: l.scale || 1, cx: b.cx, cy: b.cy, startDist, moved: false };
+          } else {
+            const hit = hitTest(pt);
+            if (!hit) { selectLayer(null); return; }
+            selectLayer(hit.id);
+            const now = performance.now();
+            if ((hit.type === "text" || hit.type === "wheel") && lastTap.id === hit.id && now - lastTap.t < 400) {
+              lastTap = { id: null, t: 0 };
+              tabsCtl.setTab("controls");
+              setTimeout(() => {
+                const ta = $("#inline-editor-slot textarea, #inline-editor-slot input[type='text']");
+                ta?.focus();
+              }, 0);
+              return;
+            }
+            lastTap = { id: hit.id, t: now };
+            const b = boxes.get(hit.id);
+            const oxs = b ? [b.x - hit.x, b.cx - hit.x, b.x + b.w - hit.x] : [0];
+            const oys = b ? [b.y - hit.y, b.cy - hit.y, b.y + b.h - hit.y] : [0];
+            drag = { mode: "move", l: hit, start: pt, x0: hit.x, y0: hit.y, oxs, oys, moved: false };
+          }
+          overlay.setPointerCapture(e.pointerId);
+          e.preventDefault();
+        });
+
+        overlay.addEventListener("pointermove", (e) => {
+          if (!drag || drag.mode === "delete") return;
+          const pt = toCanvasPt(e);
+          const l = drag.l;
+          if (drag.mode === "move") {
+            let nx = drag.x0 + (pt.x - drag.start.x);
+            let ny = drag.y0 + (pt.y - drag.start.y);
+            const guides = [];
+            if (!e.altKey) {
+              const { xs, ys } = getGridLines();
+              const useGrid = state.grid.show && state.grid.snapGrid;
+              const snapTargetsX = useGrid ? xs : state.grid.snapCenter ? [state.width / 2] : [];
+              const snapTargetsY = useGrid ? ys : state.grid.snapCenter ? [state.height / 2] : [];
+              let bestDx = 10, snapX = null;
+              for (const tx of snapTargetsX) {
+                for (const ox of drag.oxs) {
+                  const d = Math.abs(nx + ox - tx);
+                  if (d < bestDx) { bestDx = d; snapX = { nx: tx - ox, tx }; }
+                }
+              }
+              if (snapX) { nx = snapX.nx; guides.push(["x", snapX.tx]); }
+              let bestDy = 10, snapY = null;
+              for (const ty of snapTargetsY) {
+                for (const oy of drag.oys) {
+                  const d = Math.abs(ny + oy - ty);
+                  if (d < bestDy) { bestDy = d; snapY = { ny: ty - oy, ty }; }
+                }
+              }
+              if (snapY) { ny = snapY.ny; guides.push(["y", snapY.ty]); }
+            }
+            l.x = Math.round(nx);
+            l.y = Math.round(ny);
+            drag.moved = true;
+            renderGuides(guides);
+          } else if (drag.mode === "rotate") {
+            const a = Math.atan2(pt.y - drag.cy, pt.x - drag.cx);
+            let r = drag.startR + ((a - drag.startA) * 180) / Math.PI;
+            if (e.shiftKey) r = Math.round(r / 45) * 45;
+            else if (!e.altKey && Math.abs(Math.round(r / 15) * 15 - r) < 4) r = Math.round(r / 15) * 15;
+            l.rotation = Math.round(r);
+            drag.moved = true;
+          } else if (drag.mode === "scale") {
+            const dx = pt.x - drag.cx, dy = pt.y - drag.cy;
+            const lx = dx * Math.cos(drag.rad) - dy * Math.sin(drag.rad);
+            const ly = dx * Math.sin(drag.rad) + dy * Math.cos(drag.rad);
+            const dist =
+              drag.handleId === "e" || drag.handleId === "w" ? Math.abs(lx)
+              : drag.handleId === "n" || drag.handleId === "s" ? Math.abs(ly)
+              : Math.hypot(lx, ly);
+            let s = drag.startS * (dist / drag.startDist);
+            if (!e.altKey) s = Math.round(s * 20) / 20;
+            l.scale = Math.max(0.1, Math.min(5, s));
+            drag.moved = true;
+          }
+          renderCanvas();
+          renderSelectionOverlay();
+          syncTransformInputs();
+        });
+
+        const endDrag = (e) => {
+          if (!drag) return;
+          if (drag.mode === "delete") {
+            const { id } = drag;
+            drag = null;
+            const hit = e.type === "pointerup" && document.elementFromPoint(e.clientX, e.clientY)?.closest(".og-del-btn");
+            if (hit && id != null) removeLayer(id);
+            return;
+          }
+          if (drag.moved) commit();
+          drag = null;
+          renderGuides();
+        };
+        overlay.addEventListener("pointerup", endDrag);
+        overlay.addEventListener("pointercancel", endDrag);
+
+        // Keyboard shortcuts
+        document.addEventListener("keydown", (e) => {
+          if (e.target.matches("input, textarea, select")) return;
+          const mod = e.metaKey || e.ctrlKey;
+          if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+          if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+          if (!mod && !e.altKey && e.shiftKey && e.key.toLowerCase() === "g") {
+            e.preventDefault();
+            state.grid.show = !state.grid.show;
+            ctlShowGrid.setChecked(state.grid.show);
+            renderGridOverlay();
+            syncToolbar();
+            return;
+          }
+          const l = itemById(selectedId);
+          if (!l) return;
+          if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); cloneLayer(l.id); return; }
+          if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeLayer(l.id); return; }
+          if (e.key === "Escape") { selectLayer(null); return; }
+          const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+          if (arrows[e.key]) {
+            e.preventDefault();
+            const step = e.shiftKey ? 10 : 1;
+            l.x += arrows[e.key][0] * step;
+            l.y += arrows[e.key][1] * step;
+            renderCanvas(); renderSelectionOverlay(); syncTransformInputs(); commit();
+          }
+        });
+
+        // ---- Layer Operations -----------------------------------------------
+        function selectLayer(id) {
+          selectedId = id;
+          renderSelectionOverlay();
+          renderLayersList();
+          renderInlineEditor();
+          syncTransformInputs();
+        }
+
+        function addLayer(layer) {
+          layer.id = nextId++;
+          state.layers.push(layer);
+          selectedId = layer.id;
+          commit();
+          renderAll();
+          tabsCtl.setTab("controls");
+          $("#sidebar-body").scrollTo({ top: 0, behavior: "smooth" });
+          const input = $("#inline-editor-slot textarea, #inline-editor-slot input[type='text']");
+          if (input) {
+            input.focus();
+            input.select();
+          }
+        }
+
+        function removeLayer(id) {
+          state.layers = state.layers.filter((l) => l.id !== id);
+          if (selectedId === id) selectedId = null;
+          commit();
+          renderAll();
+        }
+
+        function cloneLayer(id) {
+          const l = itemById(id);
+          if (!l) return;
+          const copy = { ...JSON.parse(JSON.stringify(l)), id: nextId++, x: l.x + 24, y: l.y + 24 };
+          state.layers.push(copy);
+          selectedId = copy.id;
+          commit();
+          renderAll();
+        }
+
+        // ---- Inline Context Editor (inside Create tab!) ---------------------
+        function renderInlineEditor() {
+          const slot = $("#inline-editor-slot");
+          slot.replaceChildren();
+          const l = itemById(selectedId);
+          if (!l) return;
+
+          if (l.type === "text") {
+            const sec = IF.createSection({ title: "Typography", defaultOpen: true });
+
+            const taWrap = h("div", { class: "if-textarea-wrap" });
+            const ta = h("textarea", { class: "if-textarea", rows: "2", placeholder: "Enter text…" });
+            ta.value = l.text;
+            ta.addEventListener("input", () => {
+              l.text = ta.value;
+              l.name = ta.value.split("\n")[0].slice(0, 24) || "Text";
+              renderCanvas(); renderSelectionOverlay(); renderLayersList();
+            });
+            ta.addEventListener("change", () => commit());
+            taWrap.appendChild(ta);
+            sec.body.appendChild(taWrap);
+
+            sec.body.appendChild(IF.createDropdown({
+              title: "Font", value: l.font, options: FONT_OPTIONS,
+              onChange: (v) => { l.font = v; commit(); renderAll(); },
+            }).el);
+
+            sec.body.appendChild(IF.createDropdown({
+              title: "Weight", value: String(l.weight), options: WEIGHT_OPTIONS,
+              onChange: (v) => { l.weight = +v; commit(); renderCanvas(); renderSelectionOverlay(); },
+            }).el);
+
+            const gMetrics = h("div", { class: "if-grid-2" });
+            gMetrics.append(
+              IF.createInput({
+                title: "Size", value: l.size, min: 10, max: 320, step: 2,
+                onInput: (v) => { l.size = v; renderCanvas(); renderSelectionOverlay(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createInput({
+                title: "Tracking", value: l.letterSpacing || 0, min: -20, max: 40, step: 0.5,
+                onInput: (v) => { l.letterSpacing = v; renderCanvas(); renderSelectionOverlay(); },
+                onChange: () => commit(),
+              }).el
+            );
+            sec.body.appendChild(gMetrics);
+
+            sec.body.appendChild(IF.createSlider({
+              title: "Line Height", value: l.lineHeight || 1.05, min: 0.75, max: 2.0, step: 0.02,
+              onInput: (v) => { l.lineHeight = v; renderCanvas(); renderSelectionOverlay(); },
+              onChange: () => commit(),
+            }).el);
+
+            sec.body.appendChild(IF.createSwap({
+              title: "Color", value: l.color,
+              onInput: (c) => { l.color = c; renderCanvas(); },
+              onChange: () => commit(),
+            }).el);
+
+            // Echo / Duplicate Trail options exposed directly inside Typography
+            sec.body.appendChild(IF.createSelect({
+              title: "Enable Echo", checked: Boolean(l.echo),
+              onChange: (v) => { l.echo = v; commit(); renderCanvas(); renderInlineEditor(); },
+            }).el);
+
+            if (l.echo) {
+              sec.body.appendChild(IF.createDropdown({
+                title: "Style", value: l.echoStyle === "solid" ? "solid" : "outline",
+                options: [
+                  { value: "outline", label: "Outline Trail" },
+                  { value: "solid", label: "Solid Extrude" },
+                ],
+                onChange: (v) => { l.echoStyle = v; commit(); renderCanvas(); renderInlineEditor(); },
+              }).el);
+
+              sec.body.appendChild(IF.createSlider({
+                title: "Copies", value: l.echoCount || 16, min: 1, max: 80, step: 1,
+                onInput: (v) => { l.echoCount = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el);
+
+              const gStep = h("div", { class: "if-grid-2" });
+              gStep.append(
+                IF.createInput({
+                  title: "Step X", value: l.echoStepX || 0, min: -60, max: 60, step: 1,
+                  onInput: (v) => { l.echoStepX = v; renderCanvas(); },
+                  onChange: () => commit(),
+                }).el,
+                IF.createInput({
+                  title: "Step Y", value: l.echoStepY || 0, min: -60, max: 60, step: 1,
+                  onInput: (v) => { l.echoStepY = v; renderCanvas(); },
+                  onChange: () => commit(),
+                }).el
+              );
+              sec.body.appendChild(gStep);
+
+              if ((l.echoStyle || "outline") === "outline") {
+                sec.body.appendChild(IF.createSlider({
+                  title: "Stroke Width", value: l.echoStrokeWidth || 1.5, min: 0.5, max: 6, step: 0.1,
+                  onInput: (v) => { l.echoStrokeWidth = v; renderCanvas(); },
+                  onChange: () => commit(),
+                }).el);
+                sec.body.appendChild(IF.createSwap({
+                  title: "Back Fill", value: l.echoFillColor || state.bg.color1,
+                  onInput: (c) => { l.echoFillColor = c; renderCanvas(); },
+                  onChange: () => commit(),
+                }).el);
+              }
+
+              sec.body.appendChild(IF.createSwap({
+                title: "Trail Color", value: l.echoStrokeColor || l.color,
+                onInput: (c) => { l.echoStrokeColor = c; renderCanvas(); },
+                onChange: () => commit(),
+              }).el);
+
+              sec.body.appendChild(IF.createSlider({
+                title: "Fade Decay", value: l.echoFade || 0, min: 0, max: 1, step: 0.05,
+                onInput: (v) => { l.echoFade = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el);
+            }
+            slot.appendChild(sec.el);
+          } else if (l.type === "wheel") {
+            const sec = IF.createSection({ title: "Word Wheel", defaultOpen: true });
+
+            const preWrap = h("div", { class: "if-text-input-wrap" });
+            const preIn = h("input", { type: "text", class: "if-text-input", placeholder: "Prefix (e.g. i probably need to)" });
+            preIn.value = l.prefix || "";
+            preIn.addEventListener("input", () => { l.prefix = preIn.value; renderCanvas(); renderSelectionOverlay(); });
+            preIn.addEventListener("change", () => commit());
+            preWrap.appendChild(preIn);
+
+            const taWrap = h("div", { class: "if-textarea-wrap" });
+            const ta = h("textarea", { class: "if-textarea", rows: "4", placeholder: "One word per line…" });
+            ta.value = l.words || "";
+            ta.addEventListener("input", () => { l.words = ta.value; renderCanvas(); renderSelectionOverlay(); });
+            ta.addEventListener("change", () => commit());
+            taWrap.appendChild(ta);
+
+            const sufWrap = h("div", { class: "if-text-input-wrap" });
+            const sufIn = h("input", { type: "text", class: "if-text-input", placeholder: "Suffix (e.g. more.)" });
+            sufIn.value = l.suffix || "";
+            sufIn.addEventListener("input", () => { l.suffix = sufIn.value; renderCanvas(); renderSelectionOverlay(); });
+            sufIn.addEventListener("change", () => commit());
+            sufWrap.appendChild(sufIn);
+
+            const wordCount = Math.max(1, (l.words || "").split(/[\n,]+/).filter((s) => s.trim()).length);
+
+            sec.body.append(
+              preWrap,
+              taWrap,
+              sufWrap,
+              IF.createSlider({
+                title: "Active Word", value: l.activeIndex || 0, min: 0, max: Math.max(1, wordCount - 1), step: 1,
+                onInput: (v) => { l.activeIndex = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createSlider({
+                title: "Curve", value: l.curve ?? 46, min: -100, max: 120, step: 2,
+                onInput: (v) => { l.curve = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createSlider({
+                title: "Row Gap", value: l.rowGap ?? 66, min: 30, max: 140, step: 2,
+                onInput: (v) => { l.rowGap = v; renderCanvas(); renderSelectionOverlay(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createSlider({
+                title: "Fade", value: l.fade ?? 0.7, min: 0, max: 1, step: 0.05,
+                onInput: (v) => { l.fade = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createDropdown({
+                title: "Font", value: l.font, options: FONT_OPTIONS,
+                onChange: (v) => { l.font = v; commit(); renderCanvas(); renderSelectionOverlay(); },
+              }).el,
+              IF.createInput({
+                title: "Size", value: l.size, min: 20, max: 160, step: 2,
+                onInput: (v) => { l.size = v; renderCanvas(); renderSelectionOverlay(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createSwap({
+                title: "Color", value: l.color,
+                onInput: (c) => { l.color = c; renderCanvas(); },
+                onChange: () => commit(),
+              }).el
+            );
+            slot.appendChild(sec.el);
+          } else if (l.type === "object3d") {
+            const sec = IF.createSection({ title: "3D Asset", badge: l.fileName || "", defaultOpen: true });
+            const replaceBtn = h("button", { type: "button", class: "if-btn if-btn-secondary if-btn-full" }, "Replace 3D Asset");
+            replaceBtn.addEventListener("click", () => { modelReplaceId = l.id; modelFilePick.click(); });
+            sec.body.append(
+              replaceBtn,
+              IF.createDropdown({
+                title: "Lighting", value: l.lighting || "studio",
+                options: [
+                  { value: "studio", label: "Studio" },
+                  { value: "neon", label: "Neon" },
+                  { value: "warm", label: "Warm" },
+                  { value: "dramatic", label: "Dramatic" },
+                ],
+                onChange: (v) => { l.lighting = v; commit(); renderCanvas(); },
+              }).el,
+              IF.createSlider({
+                title: "Rotate X", value: l.rx || 0, min: -180, max: 180, step: 2,
+                onInput: (v) => { l.rx = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createSlider({
+                title: "Rotate Y", value: l.ry || 0, min: -180, max: 180, step: 2,
+                onInput: (v) => { l.ry = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createSlider({
+                title: "Rotate Z", value: l.rz || 0, min: -180, max: 180, step: 2,
+                onInput: (v) => { l.rz = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el
+            );
+            slot.appendChild(sec.el);
+          } else if (l.type === "shape") {
+            const sec = IF.createSection({ title: "Shape", defaultOpen: true });
+            const dimGrid = h("div", { class: "if-grid-2" });
+            dimGrid.append(
+              IF.createInput({
+                title: "Width", value: l.w, min: 10, max: 1600, step: 10,
+                onInput: (v) => { l.w = v; renderCanvas(); renderSelectionOverlay(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createInput({
+                title: "Height", value: l.h, min: 4, max: 1200, step: 10,
+                onInput: (v) => { l.h = v; renderCanvas(); renderSelectionOverlay(); },
+                onChange: () => commit(),
+              }).el
+            );
+            sec.body.append(
+              IF.createDropdown({
+                title: "Type", value: l.shape,
+                options: [
+                  { value: "rect", label: "Rectangle" },
+                  { value: "pill", label: "Pill" },
+                  { value: "circle", label: "Ellipse" },
+                  { value: "line", label: "Line" },
+                ],
+                onChange: (v) => { l.shape = v; commit(); renderCanvas(); renderSelectionOverlay(); },
+              }).el,
+              dimGrid,
+              IF.createSlider({
+                title: "Radius", value: l.radius || 0, min: 0, max: 200, step: 2,
+                onInput: (v) => { l.radius = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createSwap({
+                title: "Fill", value: l.fill || "#141414",
+                onInput: (c) => { l.fill = c; renderCanvas(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createSwap({
+                title: "Stroke", value: l.stroke || "#141414",
+                onInput: (c) => { l.stroke = c; renderCanvas(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createSlider({
+                title: "Stroke Width", value: l.strokeWidth || 0, min: 0, max: 20, step: 1,
+                onInput: (v) => { l.strokeWidth = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el
+            );
+            slot.appendChild(sec.el);
+          } else if (l.type === "image") {
+            const sec = IF.createSection({ title: "Image", defaultOpen: true });
+            sec.body.append(
+              IF.createSlider({
+                title: "Corner Radius", value: l.radius || 0, min: 0, max: 200, step: 2,
+                onInput: (v) => { l.radius = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el,
+              IF.createSlider({
+                title: "Shadow", value: l.shadow || 0, min: 0, max: 40, step: 1,
+                onInput: (v) => { l.shadow = v; renderCanvas(); },
+                onChange: () => commit(),
+              }).el
+            );
+            slot.appendChild(sec.el);
+          }
+        }
+
+        // ---- Layout Tab: Transform, Background, Grid ----------------------
+        const tfOpacity = IF.createSlider({
+          title: "Opacity", value: 1, min: 0, max: 1, step: 0.02,
+          onInput: (v) => { const l = itemById(selectedId); if (!l) return; l.opacity = v; renderCanvas(); },
+          onChange: () => commit(),
+        });
+        $("#tf-opacity-slot").appendChild(tfOpacity.el);
+
+        $("#tf-ch").addEventListener("click", () => {
+          const l = itemById(selectedId); if (!l) return;
+          const b = boxes.get(l.id);
+          if (b) l.x += Math.round(state.width / 2 - b.cx);
+          renderCanvas(); renderSelectionOverlay(); syncTransformInputs(); commit();
+        });
+        $("#tf-cv").addEventListener("click", () => {
+          const l = itemById(selectedId); if (!l) return;
+          const b = boxes.get(l.id);
+          if (b) l.y += Math.round(state.height / 2 - b.cy);
+          renderCanvas(); renderSelectionOverlay(); syncTransformInputs(); commit();
+        });
+        $("#tf-reset").addEventListener("click", () => {
+          const l = itemById(selectedId); if (!l) return;
+          l.scale = 1; l.rotation = 0; l.opacity = 1;
+          renderCanvas(); renderSelectionOverlay(); syncTransformInputs(); commit();
+        });
+        $("#tf-clone").addEventListener("click", () => selectedId && cloneLayer(selectedId));
+        $("#tf-del").addEventListener("click", () => selectedId && removeLayer(selectedId));
+
+        function syncTransformInputs() {
+          const l = itemById(selectedId);
+          $("#sec-transform").hidden = !l;
+          $("#sec-empty-transform").hidden = Boolean(l);
+          if (!l) return;
+          $("#tf-layer-name").textContent = l.name || l.type;
+          tfOpacity.setValue(l.opacity ?? 1);
+        }
+
+        // Background Controls
+        const bgSlot = $("#bg-controls-slot");
+        const bgType = IF.createDropdown({
+          title: "Fill Type", value: state.bg.type,
+          options: [
+            { value: "solid", label: "Solid" },
+            { value: "linear", label: "Linear Gradient" },
+            { value: "radial", label: "Radial Spotlight" },
+          ],
+          onChange: (v) => { state.bg.type = v; syncBgVisibility(); commit(); renderCanvas(); },
+        });
+        const bgColor1 = IF.createSwap({
+          title: "Color 1", value: state.bg.color1,
+          onInput: (c) => { state.bg.color1 = c; renderCanvas(); },
+          onChange: () => commit(),
+        });
+        const bgColor2 = IF.createSwap({
+          title: "Color 2", value: state.bg.color2,
+          onInput: (c) => { state.bg.color2 = c; renderCanvas(); },
+          onChange: () => commit(),
+        });
+        const bgAngle = IF.createSlider({
+          title: "Gradient Angle", value: state.bg.angle, min: 0, max: 360, step: 5,
+          onInput: (v) => { state.bg.angle = v; renderCanvas(); },
+          onChange: () => commit(),
+        });
+        function syncBgVisibility() {
+          const isSolid = state.bg.type === "solid";
+          const titleEl = bgColor1.el.querySelector(".if-swap-title");
+          if (titleEl) titleEl.textContent = isSolid ? "Color" : "Color 1";
+          bgColor2.el.hidden = isSolid;
+          bgAngle.el.hidden = state.bg.type !== "linear";
+        }
+        syncBgVisibility();
+        const bgPattern = IF.createDropdown({
+          title: "Pattern", value: state.bg.pattern,
+          options: [
+            { value: "none", label: "None" },
+            { value: "dots", label: "Dots" },
+            { value: "grid", label: "Swiss Grid" },
+          ],
+          onChange: (v) => { state.bg.pattern = v; syncPatternVisibility(); commit(); renderCanvas(); },
+        });
+        const bgPatternOpacity = IF.createSlider({
+          title: "Pattern Opacity", value: state.bg.patternOpacity ?? 0.1, min: 0, max: 1, step: 0.01,
+          onInput: (v) => { state.bg.patternOpacity = v; renderCanvas(); },
+          onChange: () => commit(),
+        });
+        function syncPatternVisibility() {
+          bgPatternOpacity.el.hidden = !state.bg.pattern || state.bg.pattern === "none";
+        }
+        syncPatternVisibility();
+        const bgGrain = IF.createSlider({
+          title: "Film Grain", value: state.bg.grain, min: 0, max: 1, step: 0.05,
+          onInput: (v) => { state.bg.grain = v; renderCanvas(); },
+          onChange: () => commit(),
+        });
+        const bgGrainScope = IF.createDropdown({
+          title: "Grain Applies To", value: state.bg.grainScope || "background",
+          options: [
+            { value: "background", label: "Background" },
+            { value: "image", label: "Entire Image" },
+          ],
+          onChange: (v) => { state.bg.grainScope = v; commit(); renderCanvas(); },
+        });
+        const bgImgBtn = h("button", { type: "button", class: "if-btn if-btn-secondary if-btn-full" }, "Upload Background Image");
+        const bgImgClear = h("button", { type: "button", class: "if-btn if-btn-danger if-btn-full", hidden: "" }, "Remove Background Image");
+        bgSlot.append(bgType.el, bgColor1.el, bgColor2.el, bgAngle.el, bgPattern.el, bgPatternOpacity.el, bgGrain.el, bgGrainScope.el, bgImgBtn, bgImgClear);
+
+        // Grid & Canvas Controls
+        const gridSlot = $("#grid-controls-slot");
+        const ctlSize = IF.createDropdown({
+          title: "Export Size", value: "1200x630",
+          options: CANVAS_PRESETS.map((p) => ({ value: p.value, label: p.label })),
+          onChange: (v) => {
+            const p = CANVAS_PRESETS.find((x) => x.value === v);
+            if (!p) return;
+            state.width = p.w; state.height = p.h;
+            applyCanvasSize(); commit(); renderAll();
+          },
+        });
+        const ctlShowGrid = IF.createSelect({
+          title: "Show Grid", checked: state.grid.show,
+          onChange: (v) => { state.grid.show = v; renderGridOverlay(); syncToolbar(); },
+        });
+        const ctlCols = IF.createSlider({
+          title: "Columns", value: state.grid.cols, min: 2, max: 12, step: 1,
+          onInput: (v) => { state.grid.cols = v; renderGridOverlay(); },
+          onChange: () => commit(),
+        });
+        const ctlColGutter = IF.createSlider({
+          title: "Col Gutter", value: state.grid.colGutter, min: 0, max: 48, step: 2,
+          onInput: (v) => { state.grid.colGutter = v; renderGridOverlay(); },
+          onChange: () => commit(),
+        });
+        const ctlColMargin = IF.createSlider({
+          title: "Col Margin", value: state.grid.colMargin, min: 0, max: 160, step: 4,
+          onInput: (v) => { state.grid.colMargin = v; renderGridOverlay(); },
+          onChange: () => commit(),
+        });
+        const ctlRows = IF.createSlider({
+          title: "Rows", value: state.grid.rows, min: 1, max: 8, step: 1,
+          onInput: (v) => { state.grid.rows = v; renderGridOverlay(); },
+          onChange: () => commit(),
+        });
+        const ctlRowGutter = IF.createSlider({
+          title: "Row Gutter", value: state.grid.rowGutter, min: 0, max: 48, step: 2,
+          onInput: (v) => { state.grid.rowGutter = v; renderGridOverlay(); },
+          onChange: () => commit(),
+        });
+        const ctlRowMargin = IF.createSlider({
+          title: "Row Margin", value: state.grid.rowMargin, min: 0, max: 160, step: 4,
+          onInput: (v) => { state.grid.rowMargin = v; renderGridOverlay(); },
+          onChange: () => commit(),
+        });
+        const ctlSnapGrid = IF.createSelect({
+          title: "Snap to Grid", checked: state.grid.snapGrid,
+          onChange: (v) => { state.grid.snapGrid = v; commit(); },
+        });
+        const ctlSnapCenter = IF.createSelect({
+          title: "Snap to Center", checked: state.grid.snapCenter,
+          onChange: (v) => { state.grid.snapCenter = v; commit(); syncToolbar(); },
+        });
+        gridSlot.append(
+          ctlSize.el,
+          ctlShowGrid.el,
+          ctlCols.el,
+          ctlColGutter.el,
+          ctlColMargin.el,
+          ctlRows.el,
+          ctlRowGutter.el,
+          ctlRowMargin.el,
+          ctlSnapGrid.el,
+          ctlSnapCenter.el
+        );
+
+        function syncAllControls() {
+          bgType.setValue(state.bg.type);
+          bgColor1.setValue(state.bg.color1);
+          bgColor2.setValue(state.bg.color2);
+          bgAngle.setValue(state.bg.angle);
+          syncBgVisibility();
+          bgPattern.setValue(state.bg.pattern);
+          bgPatternOpacity.setValue(state.bg.patternOpacity ?? 0.1);
+          syncPatternVisibility();
+          bgGrain.setValue(state.bg.grain);
+          bgGrainScope.setValue(state.bg.grainScope || "background");
+          bgImgClear.hidden = !state.bg.image;
+
+          ctlSize.setValue(`${state.width}x${state.height}`);
+          ctlShowGrid.setChecked(state.grid.show);
+          ctlCols.setValue(state.grid.cols);
+          ctlColGutter.setValue(state.grid.colGutter);
+          ctlColMargin.setValue(state.grid.colMargin);
+          ctlRows.setValue(state.grid.rows);
+          ctlRowGutter.setValue(state.grid.rowGutter);
+          ctlRowMargin.setValue(state.grid.rowMargin);
+          ctlSnapGrid.setChecked(state.grid.snapGrid);
+          ctlSnapCenter.setChecked(state.grid.snapCenter);
+          syncTransformInputs();
+          syncToolbar();
+          renderPresetCards();
+        }
+
+        // ---- Preset Grid ----------------------------------------------------
+        // Thumbnails reuse the real render pipeline: the preset is built, swapped into
+        // `state` for one synchronous draw onto a small canvas, then state is restored.
+        const presetThumbCache = new Map();
+        function renderPresetThumb(p) {
+          const W = state.width, H = state.height;
+          const key = `${p.id}|${W}x${H}`;
+          const cached = presetThumbCache.get(key);
+          if (cached) return cached;
+          const cw = 400, ch = Math.max(1, Math.round((cw * H) / W));
+          const c = document.createElement("canvas");
+          c.width = cw; c.height = ch;
+          c.className = "og-preset-canvas";
+          const cctx = c.getContext("2d");
+          const built = p.build();
+          const saved = { bg: state.bg, layers: state.layers };
+          state.bg = { ...built.bg };
+          state.layers = built.layers.map((l, i) => ({ ...l, id: i + 1 }));
+          try {
+            cctx.save();
+            cctx.scale(cw / W, ch / H);
+            renderCanvas(cctx, W, H, false);
+            cctx.restore();
+          } finally {
+            state.bg = saved.bg;
+            state.layers = saved.layers;
+          }
+          presetThumbCache.set(key, c);
+          return c;
+        }
+
+        function renderPresetCards() {
+          const grid = $("#presets-grid");
+          grid.replaceChildren();
+          PRESETS.forEach((p) => {
+            const card = h("button", { type: "button", class: "og-preset-card" + (state.presetId === p.id ? " is-active" : "") });
+            const thumb = h("div", { class: "og-preset-thumb" });
+            thumb.style.aspectRatio = `${state.width} / ${state.height}`;
+            thumb.appendChild(renderPresetThumb(p));
+            card.append(thumb, h("span", { class: "og-preset-name" }, p.name));
+            card.addEventListener("click", () => applyPreset(p.id, true));
+            grid.appendChild(card);
+          });
+        }
+        // ---- Layers Panel (Drag-to-Reorder + Eye + Remove) ------------------
+        const LAYER_ICONS = {
+          eye: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></svg>',
+          eyeOff: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M6.5 4C7 3.7 7.5 3.5 8 3.5c4 0 6.5 4.5 6.5 4.5s-.7 1.3-2 2.5M4 5.5C2.4 6.7 1.5 8 1.5 8S4 12.5 8 12.5c1 0 1.9-.3 2.7-.7"/></svg>',
+          x: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.75 3.75L10.25 10.25M10.25 3.75L3.75 10.25"/></svg>',
+        };
+        const TYPE_LABELS = { text: "Text", wheel: "Word Wheel", object3d: "3D Object", shape: "Shape", image: "Image" };
+
+        function startLayerDrag(e, li, fromIdx) {
+          if (e.button !== 0 || e.target.closest(".og-icon-btn")) return;
+          const startY = e.clientY;
+          const startX = e.clientX;
+          const isTouch = e.pointerType !== "mouse";
+          // Touch/pen: require a short press-and-hold before reordering so a
+          // vertical swipe scrolls the sidebar instead of grabbing the row.
+          let armed = !isTouch;
+          let armTimer = null;
+          let active = false;
+          let dropIdx = fromIdx;
+          const listEl = $("#layers-list");
+          const rows = () => [...listEl.querySelectorAll(".og-layer")];
+          const clear = () => rows().forEach((r) => r.classList.remove("is-drop-before", "is-drop-after"));
+
+          const updateTarget = (cy) => {
+            clear();
+            const list = rows();
+            let target = list.length;
+            for (let i = 0; i < list.length; i++) {
+              const r = list[i].getBoundingClientRect();
+              if (cy < r.top + r.height / 2) { target = i; break; }
+            }
+            dropIdx = target;
+            if (target < list.length) list[target].classList.add("is-drop-before");
+            else if (list.length) list[list.length - 1].classList.add("is-drop-after");
+          };
+
+          const cleanup = () => {
+            clearTimeout(armTimer);
+            li.removeEventListener("touchmove", onTouchMove);
+            removeEventListener("pointermove", onMove);
+            removeEventListener("pointerup", onUp);
+            removeEventListener("pointercancel", onCancel);
+            clear();
+            li.classList.remove("is-dragging", "is-armed");
+            document.body.classList.remove("og-dragging");
+          };
+
+          const mine = (ev) => ev.pointerId === e.pointerId;
+          const onMove = (ev) => {
+            if (!mine(ev)) return;
+            if (!active) {
+              if (!armed) {
+                // Moved before the hold finished: this is a scroll, not a drag.
+                if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6) cleanup();
+                return;
+              }
+              if (Math.abs(ev.clientY - startY) < 4) return;
+              active = true;
+              li.dataset.dragged = "1";
+              li.classList.add("is-dragging");
+              document.body.classList.add("og-dragging");
+            }
+            ev.preventDefault();
+            updateTarget(ev.clientY);
+          };
+          const onUp = (ev) => {
+            if (!mine(ev)) return;
+            const didDrag = active;
+            cleanup();
+            if (didDrag) {
+              const topFirst = [...state.layers].reverse();
+              const [moved] = topFirst.splice(fromIdx, 1);
+              const insertAt = dropIdx > fromIdx ? dropIdx - 1 : dropIdx;
+              if (insertAt !== fromIdx) {
+                topFirst.splice(insertAt, 0, moved);
+                state.layers = topFirst.reverse();
+                commit();
+                renderAll();
+              }
+            }
+            setTimeout(() => delete li.dataset.dragged, 0);
+          };
+          const onCancel = (ev) => {
+            if (ev?.pointerId !== undefined && !mine(ev)) return;
+            cleanup();
+            setTimeout(() => delete li.dataset.dragged, 0);
+          };
+          // Once armed, stop the browser scrolling mid-reorder.
+          const onTouchMove = (ev) => { if (armed && ev.cancelable) ev.preventDefault(); };
+          if (isTouch) {
+            li.addEventListener("touchmove", onTouchMove, { passive: false });
+            armTimer = setTimeout(() => { armed = true; li.classList.add("is-armed"); }, 250);
+          }
+          addEventListener("pointermove", onMove);
+          addEventListener("pointerup", onUp);
+          addEventListener("pointercancel", onCancel);
+        }
+
+        function renderLayersList() {
+          const listEl = $("#layers-list");
+          listEl.replaceChildren();
+          $("#tab-layer-count").textContent = state.layers.length ? String(state.layers.length) : "";
+          if (!state.layers.length) {
+            listEl.appendChild(h("li", { class: "if-empty-note" }, "No layers yet"));
+            return;
+          }
+          [...state.layers].reverse().forEach((l, idx) => {
+            const li = h("li", { class: "og-layer" + (l.id === selectedId ? " is-selected" : "") + (l.hidden ? " is-hidden" : "") });
+            const pick = h("button", { type: "button", class: "og-layer-name" },
+              h("span", {}, l.name || TYPE_LABELS[l.type] || "Layer"),
+              h("small", {}, TYPE_LABELS[l.type] || l.type)
+            );
+            pick.addEventListener("click", () => { if (!li.dataset.dragged) selectLayer(l.id); });
+            li.addEventListener("pointerdown", (e) => startLayerDrag(e, li, idx));
+
+            const eye = h("button", { type: "button", class: "og-icon-btn", "aria-label": l.hidden ? "Show" : "Hide" });
+            eye.innerHTML = l.hidden ? LAYER_ICONS.eyeOff : LAYER_ICONS.eye;
+            eye.addEventListener("click", () => {
+              l.hidden = !l.hidden;
+              if (l.hidden && selectedId === l.id) selectedId = null;
+              commit(); renderAll();
+            });
+
+            const del = h("button", { type: "button", class: "og-icon-btn", "aria-label": "Remove" });
+            del.innerHTML = LAYER_ICONS.x;
+            del.addEventListener("click", () => removeLayer(l.id));
+
+            li.append(pick, eye, del);
+            listEl.appendChild(li);
+          });
+        }
+
+        // ---- Add Element Actions --------------------------------------------
+        const imgFilePick = h("input", { type: "file", accept: "image/*", hidden: "" });
+        document.body.appendChild(imgFilePick);
+        let imgUploadMode = "layer";
+
+        imgFilePick.addEventListener("change", () => {
+          const file = imgFilePick.files[0];
+          imgFilePick.value = "";
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = reader.result;
+            const img = new Image();
+            img.onload = () => {
+              imageCache.set(dataUrl, img);
+              if (imgUploadMode === "bg") {
+                state.bg.image = dataUrl;
+                bgImgClear.hidden = false;
+                commit(); renderCanvas();
+              } else {
+                const scale = Math.min(480 / img.width, 420 / img.height, 1);
+                addLayer({
+                  type: "image", name: file.name.replace(/\.[^.]+$/, "").slice(0, 24) || "Image",
+                  hidden: false, x: state.width / 2, y: state.height / 2, scale: 1, rotation: 0, opacity: 1,
+                  src: dataUrl, w: Math.round(img.width * scale), h: Math.round(img.height * scale), radius: 16, shadow: 12,
+                });
+              }
+            };
+            img.src = dataUrl;
+          };
+          reader.readAsDataURL(file);
+        });
+
+        bgImgBtn.addEventListener("click", () => { imgUploadMode = "bg"; imgFilePick.click(); });
+        bgImgClear.addEventListener("click", () => { state.bg.image = null; bgImgClear.hidden = true; commit(); renderCanvas(); });
+
+        $("#add-text").addEventListener("click", () => {
+          const dark = isDarkColor(state.bg.color1);
+          addLayer({
+            type: "text", name: "Headline", hidden: false,
+            x: state.width / 2, y: state.height / 2, scale: 1, rotation: 0, opacity: 1,
+            text: "New Headline", font: "Manrope", weight: 700, size: 96, lineHeight: 1.04, letterSpacing: -3,
+            align: "center", color: dark ? "#ffffff" : "#141414",
+            echo: false, echoStyle: "outline", echoCount: 18, echoStepX: 10, echoStepY: 0,
+            echoStrokeWidth: 1.5, echoStrokeColor: dark ? "#ffffff" : "#141414", echoFillColor: state.bg.color1, echoFade: 0,
+          });
+        });
+
+        $("#add-wheel").addEventListener("click", () => {
+          const dark = isDarkColor(state.bg.color1);
+          addLayer({
+            type: "wheel", name: "Word Wheel", hidden: false,
+            x: state.width / 2, y: state.height / 2, scale: 1, rotation: 0, opacity: 1,
+            prefix: "i probably need to",
+            words: "design\ndocument\nwrite\nbuild\ncreate",
+            activeIndex: 1, suffix: "more.",
+            font: "Manrope", weight: 600, size: 60, letterSpacing: -2,
+            color: dark ? "#ffffff" : "#141414", rowGap: 66, wordGap: 26, curve: 46, fade: 0.7,
+          });
+        });
+
+        const modelFilePick = h("input", { type: "file", accept: ".glb,.gltf,.obj", hidden: "" });
+        document.body.appendChild(modelFilePick);
+        let modelReplaceId = null;
+
+        modelFilePick.addEventListener("change", () => {
+          const file = modelFilePick.files[0];
+          modelFilePick.value = "";
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const src = reader.result;
+            const cleanName = file.name.replace(/\.[^.]+$/, "") || "3D Asset";
+            if (modelReplaceId) {
+              const target = itemById(modelReplaceId);
+              modelReplaceId = null;
+              if (target) {
+                target.src = src;
+                target.fileName = file.name;
+                target.name = cleanName;
+                commit();
+                renderAll();
+                return;
+              }
+            }
+            addLayer({
+              type: "object3d", name: cleanName, fileName: file.name, hidden: false,
+              x: state.width / 2, y: state.height / 2, scale: 1, rotation: 0, opacity: 1,
+              src, lighting: "studio", rx: 15, ry: 25, rz: 0,
+            });
+          };
+          reader.readAsDataURL(file);
+        });
+
+        $("#add-3d").addEventListener("click", () => { modelReplaceId = null; modelFilePick.click(); });
+
+        $("#add-shape").addEventListener("click", () => {
+          const dark = isDarkColor(state.bg.color1);
+          addLayer({
+            type: "shape", name: "Rectangle", hidden: false,
+            x: state.width / 2, y: state.height / 2, scale: 1, rotation: 0, opacity: 1,
+            shape: "rect", w: 280, h: 120, radius: 24,
+            fill: dark ? "#ffffff" : "#141414", stroke: "#068bee", strokeWidth: 0,
+          });
+        });
+
+        $("#add-image").addEventListener("click", () => { imgUploadMode = "layer"; imgFilePick.click(); });
+
+        // ---- Toolbar & Export -----------------------------------------------
+        function syncToolbar() {
+          $("#tb-grid").classList.toggle("is-active", state.grid.show);
+          $("#tb-undo").disabled = history.length < 2;
+          $("#tb-redo").disabled = !future.length;
+        }
+
+        $("#tb-grid").addEventListener("click", () => {
+          state.grid.show = !state.grid.show;
+          ctlShowGrid.setChecked(state.grid.show);
+          renderGridOverlay();
+          syncToolbar();
+        });
+        $("#tb-undo").addEventListener("click", undo);
+        $("#tb-redo").addEventListener("click", redo);
+        $("#tb-shuffle").addEventListener("click", () => {
+          const idx = PRESETS.findIndex((p) => p.id === state.presetId);
+          applyPreset(PRESETS[(idx + 1) % PRESETS.length].id, true);
+        });
+
+        function buildExportCanvas(scale = 1) {
+          const out = document.createElement("canvas");
+          out.width = state.width * scale;
+          out.height = state.height * scale;
+          const octx = out.getContext("2d");
+          octx.scale(scale, scale);
+          renderCanvas(octx, state.width, state.height, false);
+          return out;
+        }
+
+        function flashExportLabel(text) {
+          const lbl = $("#tb-export-label");
+          lbl.textContent = text;
+          setTimeout(() => { lbl.textContent = "Export"; }, 1400);
+        }
+
+        function downloadImage(scale, mime = "image/png", ext = "png") {
+          setExportOpen(false);
+          const out = buildExportCanvas(scale);
+          out.toBlob((blob) => {
+            if (!blob) return;
+            const url = URL.createObjectURL(blob);
+            const a = h("a", { href: url, download: `og-${state.width * scale}x${state.height * scale}.${ext}` });
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            flashExportLabel("Saved");
+          }, mime, 0.92);
+        }
+
+        $("#tb-export").addEventListener("click", () => downloadImage(1, "image/png", "png"));
+        $("#exp-png-1x").addEventListener("click", () => downloadImage(1, "image/png", "png"));
+        $("#exp-png-2x").addEventListener("click", () => downloadImage(2, "image/png", "png"));
+        $("#exp-jpg").addEventListener("click", () => downloadImage(1, "image/jpeg", "jpg"));
+        $("#exp-copy").addEventListener("click", async () => {
+          setExportOpen(false);
+          try {
+            const out = buildExportCanvas(1);
+            const blob = await new Promise((res) => out.toBlob(res, "image/png"));
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+            flashExportLabel("Copied");
+          } catch {
+            flashExportLabel("Failed");
+          }
+        });
+        $("#exp-clear").addEventListener("click", () => {
+          setExportOpen(false);
+          if (!confirm("Remove all layers from the canvas?")) return;
+          state.layers = [];
+          selectedId = null;
+          commit();
+          renderAll();
+        });
+
+        function renderAll() {
+          renderCanvas();
+          renderGridOverlay();
+          renderSelectionOverlay();
+          renderLayersList();
+          renderInlineEditor();
+          syncTransformInputs();
+          syncToolbar();
+        }
+        window.__ogRender = renderAll;
+
+        // Boot once fonts are ready
+        Promise.all([
+          "400 16px Manrope", "600 16px Manrope", "700 16px Manrope", "800 16px Manrope",
+          "700 16px 'Instrument Sans'", "700 16px 'Space Grotesk'", "600 16px 'Geist Mono'",
+        ].map((f) => document.fonts.load(f).catch(() => {}))).then(() => {
+          applyCanvasSize();
+          presetThumbCache.clear();
+          applyPreset("horizontal-echo", false);
+          history = [snapshot()];
+          syncToolbar();
+          new ResizeObserver(renderSelectionOverlay).observe(overlay);
+        });
+      })();
+    </script>
+  </body>
+</html>
